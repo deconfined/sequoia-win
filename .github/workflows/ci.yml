@@ -42,11 +42,11 @@ jobs:
       packages: ${{ steps.matrix.outputs.packages }}
       full_suite: ${{ steps.matrix.outputs.full_suite }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Run repository validation checks
         run: python3 scripts/validate_repo.py
@@ -80,11 +80,11 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Install Rust toolchain (MSVC)
         uses: dtolnay/rust-toolchain@stable
@@ -129,21 +129,21 @@ jobs:
             -SkipMsi
 
       - name: Upload staged package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: stage-${{ matrix.package }}
           path: dist/stage/${{ matrix.package }}
           retention-days: 7
 
       - name: Upload corresponding source archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: source-${{ matrix.package }}
           path: dist/sources/${{ matrix.package }}-*-source.tar.gz
           retention-days: 7
 
       - name: Upload portable ZIP
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zip-${{ matrix.package }}
           path: dist/release/${{ matrix.package }}-*.zip
@@ -155,10 +155,10 @@ jobs:
     if: needs.validate.outputs.full_suite == 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download all staged packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: stage-*
           path: dist/stage
@@ -175,7 +175,7 @@ jobs:
           }
 
       - name: Download all corresponding source archives
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: source-*
           path: dist/sources
@@ -225,7 +225,7 @@ jobs:
           }
 
       - name: Upload CI suite artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sequoia-win-suite-ci
           path: dist/release/*

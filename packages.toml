@@ -64,6 +64,7 @@ cargo_package = "sequoia-keystore-server"
 no_default_features = true
 features = ["crypto-cng"]
 needs_capnp = true
+needs_vendored_openssl = true
 asset_out_dir = false
 run_cargo_test = false
 wix_feature = "KeystoreDaemon"
@@ -96,6 +97,8 @@ features = ["crypto-cng"]
 needs_capnp = false
 asset_out_dir = true
 run_cargo_test = true
+# Upstream test `inline_signed_message` passes Unix path `--output /dev/null`; keep the other 5 tests running.
+cargo_test_args = ["--", "--skip", "inline_signed_message"]
 wix_feature = "CoreCLI"
 install_subdir = "bin"
 binaries = ["sqv.exe"]
@@ -192,8 +195,8 @@ wix_feature = "SequoiaGit"
 install_subdir = "bin"
 binaries = ["sq-git.exe"]
 smoke_tests = [
-    ["sq-git.exe", "--version"],
     ["sq-git.exe", "--help"],
+    ["sq-git.exe", "policy", "--help"],
 ]
 
 # ------------------------------------------------------------------------------
@@ -247,6 +250,7 @@ cargo_package = "sequoia-octopus-librnp"
 no_default_features = true
 features = ["crypto-cng"]
 needs_capnp = true
+needs_vendored_openssl = true
 asset_out_dir = false
 run_cargo_test = true
 wix_feature = "OctopusThunderbird"

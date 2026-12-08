@@ -1,0 +1,11 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -50,6 +50,8 @@
+ 
+ [target.'cfg(windows)'.dependencies]
+ rusqlite = { version = ">=0.24, <0.32", features = ["bundled"] }
++# Statically vendor OpenSSL pulled transitively by sequoia-net/hickory so rnp.dll has no external OpenSSL DLL dependency.
++openssl = { version = "0.10", features = ["vendored"] }
+ 
+ [build-dependencies]
+ 

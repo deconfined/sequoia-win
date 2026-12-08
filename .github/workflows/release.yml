@@ -29,11 +29,11 @@ jobs:
       packages: ${{ steps.meta.outputs.packages }}
       release_tag: ${{ steps.meta.outputs.release_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Validate repository configuration
         run: python3 scripts/validate_repo.py
@@ -69,11 +69,11 @@ jobs:
           git config --global core.autocrlf false
           git config --global core.eol lf
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Install Rust toolchain (MSVC)
         uses: dtolnay/rust-toolchain@stable
@@ -105,14 +105,14 @@ jobs:
             -SkipFetch
 
       - name: Upload staged package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: stage-${{ matrix.package }}
           path: dist/stage/${{ matrix.package }}
           retention-days: 3
 
       - name: Upload corresponding source archive
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: source-${{ matrix.package }}
           path: dist/sources/${{ matrix.package }}-*-source.tar.gz
@@ -123,14 +123,14 @@ jobs:
     needs: [validate, build]
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
 
       - name: Download all staged packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: stage-*
           path: dist/stage
@@ -145,7 +145,7 @@ jobs:
           }
 
       - name: Download all corresponding source archives
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: source-*
           path: dist/sources
@@ -183,7 +183,7 @@ jobs:
           }
 
       - name: Generate SLSA Build Provenance Attestations
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/release/*.msi

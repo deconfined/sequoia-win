@@ -46,24 +46,22 @@ function Invoke-Checked {
 }
 
 function Ensure-Capnp {
+    $capnpExe = $null
+
     if ($env:CAPNP -and (Test-Path $env:CAPNP)) {
-        Write-Host "[capnp] Using existing CAPNP=$env:CAPNP"
-        & $env:CAPNP --version
-        return
+        $capnpExe = $env:CAPNP
+    }
+    else {
+        $onPath = Get-Command capnp.exe -ErrorAction SilentlyContinue
+        if ($onPath) {
+            $capnpExe = $onPath.Source
+        }
     }
 
-    $onPath = Get-Command capnp.exe -ErrorAction SilentlyContinue
-    if ($onPath) {
-        $env:CAPNP = $onPath.Source
-        Write-Host "[capnp] Found on PATH: $env:CAPNP"
-        & $env:CAPNP --version
-        return
-    }
-
-    # Prefer MSYS2 UCRT64 capnp invoked via full path ($env:CAPNP) so MSVC link.exe is never shadowed.
+    # Prefer MSYS2 UCRT64 capnp appended to the END of PATH so MSVC link.exe/cl.exe are never shadowed.
     $msysCapnp = "C:\msys64\ucrt64\bin\capnp.exe"
     $msysBash = "C:\msys64\usr\bin\bash.exe"
-    if (-not (Test-Path $msysCapnp) -and (Test-Path $msysBash)) {
+    if (-not $capnpExe -and -not (Test-Path $msysCapnp) -and (Test-Path $msysBash)) {
         Write-Host "[capnp] Installing mingw-w64-ucrt-x86_64-capnproto via MSYS2..."
         Invoke-Checked -FilePath $msysBash -Arguments @(
             "-lc",
@@ -71,27 +69,49 @@ function Ensure-Capnp {
         )
     }
 
-    if (Test-Path $msysCapnp) {
-        $env:CAPNP = $msysCapnp
-        Write-Host "[capnp] Using MSYS2 UCRT64 capnp: $env:CAPNP"
-        & $env:CAPNP --version
-        return
+    if (-not $capnpExe -and (Test-Path $msysCapnp)) {
+        $capnpExe = $msysCapnp
     }
 
     # Fallback: Chocolatey (useful on local Windows dev machines without MSYS2).
-    $choco = Get-Command choco.exe -ErrorAction SilentlyContinue
-    if ($choco) {
-        Write-Host "[capnp] Installing capnproto via Chocolatey..."
-        Invoke-Checked -FilePath $choco.Source -Arguments @("install", "-y", "--no-progress", "capnproto")
-        $onPath = Get-Command capnp.exe -ErrorAction SilentlyContinue
-        if ($onPath) {
-            $env:CAPNP = $onPath.Source
-            & $env:CAPNP --version
-            return
+    if (-not $capnpExe) {
+        $choco = Get-Command choco.exe -ErrorAction SilentlyContinue
+        if ($choco) {
+            Write-Host "[capnp] Installing capnproto via Chocolatey..."
+            Invoke-Checked -FilePath $choco.Source -Arguments @("install", "-y", "--no-progress", "capnproto")
+            $onPath = Get-Command capnp.exe -ErrorAction SilentlyContinue
+            if ($onPath) {
+                $capnpExe = $onPath.Source
+            }
         }
     }
 
-    throw "capnp.exe is required to build $Package, but could not be found or installed."
+    if (-not $capnpExe) {
+        throw "capnp.exe is required to build $Package, but could not be found or installed."
+    }
+
+    $env:CAPNP = $capnpExe
+    $capnpDir = Split-Path -Parent $capnpExe
+    if (($env:PATH -split ';') -notcontains $capnpDir) {
+        $env:PATH = "$env:PATH;$capnpDir"
+    }
+    Write-Host "[capnp] Using capnp on PATH: $capnpExe"
+    Invoke-Checked -FilePath "capnp" -Arguments @("--version")
+}
+
+function Ensure-VendoredOpenSSLPerl {
+    # openssl-src fails under Git's MSYS perl due to path translation; prefer Strawberry Perl.
+    $strawberryBin = "C:\Strawberry\perl\bin"
+    $strawberryPerl = Join-Path $strawberryBin "perl.exe"
+    if (Test-Path $strawberryPerl) {
+        $env:PERL = $strawberryPerl
+        $env:PATH = "$strawberryBin;$env:PATH"
+        Write-Host "[openssl] Using Strawberry Perl: $strawberryPerl"
+        Invoke-Checked -FilePath $strawberryPerl -Arguments @("-v")
+    }
+    else {
+        Write-Warning "Strawberry Perl not found at $strawberryPerl; relying on default perl on PATH."
+    }
 }
 
 function Assert-PeArchitecture {
@@ -241,6 +261,10 @@ if ($pkg.needs_capnp) {
     Ensure-Capnp
 }
 
+if ($pkg.PSObject.Properties["needs_vendored_openssl"] -and $pkg.needs_vendored_openssl) {
+    Ensure-VendoredOpenSSLPerl
+}
+
 # Save and apply per-package build environment variables.
 $savedEnv = @{}
 if ($pkg.PSObject.Properties["build_env"] -and $pkg.build_env) {
@@ -264,8 +288,9 @@ $cargoBaseArgs = @("--target", $Target, "-p", $pkg.cargo_package)
 if ($pkg.no_default_features) {
     $cargoBaseArgs += "--no-default-features"
 }
-if ($pkg.features -and $pkg.features.Count -gt 0) {
-    $cargoBaseArgs += @("--features", ($pkg.features -join ","))
+$featureList = @($pkg.features)
+if ($featureList.Count -gt 0) {
+    $cargoBaseArgs += @("--features", ($featureList -join ","))
 }
 
 $buildArgs = @("build", "--release") + $cargoBaseArgs
@@ -275,6 +300,9 @@ try {
 
     if ($pkg.run_cargo_test -and -not $SkipTests) {
         $testArgs = @("test", "--release") + $cargoBaseArgs
+        if ($pkg.PSObject.Properties["cargo_test_args"] -and $pkg.cargo_test_args) {
+            $testArgs += @($pkg.cargo_test_args)
+        }
         Invoke-Checked -FilePath "cargo" -Arguments $testArgs -WorkingDirectory $srcDir
     }
 }
@@ -352,7 +380,8 @@ if (Test-Path $cargoLock) {
 
 # Write BUILD_INFO.txt for package transparency.
 $rustcVer = (& rustc --version) -join " "
-$appliedPatches = if ($meta.applied_patches.Count -gt 0) { $meta.applied_patches -join ", " } else { "(none)" }
+$appliedPatchList = @($meta.applied_patches)
+$appliedPatches = if ($appliedPatchList.Count -gt 0) { $appliedPatchList -join ", " } else { "(none)" }
 $buildInfo = @(
     "Package:         $($pkg.id)"
     "Version:         $($pkg.version)"
@@ -373,9 +402,10 @@ Copy-Item -Path $metaPath -Destination (Join-Path $pkgStage "package-meta.json")
 
 # Run declared CLI smoke tests against staged binaries.
 if ($pkg.smoke_tests) {
-    foreach ($cmd in $pkg.smoke_tests) {
-        $exePath = Join-Path $installDir $cmd[0]
-        $exeArgs = if ($cmd.Count -gt 1) { @($cmd[1..($cmd.Count - 1)]) } else { @() }
+    foreach ($cmd in @($pkg.smoke_tests)) {
+        $cmdParts = @($cmd)
+        $exePath = Join-Path $installDir $cmdParts[0]
+        $exeArgs = if ($cmdParts.Count -gt 1) { @($cmdParts[1..($cmdParts.Count - 1)]) } else { @() }
         Invoke-Checked -FilePath $exePath -Arguments $exeArgs
     }
 }

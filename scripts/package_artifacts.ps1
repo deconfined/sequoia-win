@@ -80,13 +80,13 @@ if (-not (Test-Path $stageRootAbs)) {
     throw "Stage directory not found: $stageRootAbs"
 }
 
-$stagedDirs = if ($Package) {
+$stagedDirs = @(if ($Package) {
     $d = Join-Path $stageRootAbs $Package
     if (-not (Test-Path $d)) { throw "Staged package directory not found: $d" }
-    @(Get-Item $d)
+    Get-Item $d
 } else {
-    @(Get-ChildItem -Path $stageRootAbs -Directory | Sort-Object Name)
-}
+    Get-ChildItem -Path $stageRootAbs -Directory | Sort-Object Name
+})
 
 if ($stagedDirs.Count -eq 0) {
     throw "No staged packages found in $stageRootAbs"
@@ -121,11 +121,11 @@ foreach ($dir in $stagedDirs) {
 
 # Copy corresponding copyleft source tarballs into release output directory if present.
 if (Test-Path $sourceBundleAbs) {
-    $tarballs = if ($Package) {
-        @(Get-ChildItem -Path $sourceBundleAbs -Filter "$Package-*-source.tar.gz" -ErrorAction SilentlyContinue)
+    $tarballs = @(if ($Package) {
+        Get-ChildItem -Path $sourceBundleAbs -Filter "$Package-*-source.tar.gz" -ErrorAction SilentlyContinue
     } else {
-        @(Get-ChildItem -Path $sourceBundleAbs -Filter "*-source.tar.gz" -ErrorAction SilentlyContinue)
-    }
+        Get-ChildItem -Path $sourceBundleAbs -Filter "*-source.tar.gz" -ErrorAction SilentlyContinue
+    })
     foreach ($tb in $tarballs) {
         Copy-Item -Path $tb.FullName -Destination (Join-Path $outAbs $tb.Name) -Force
     }
