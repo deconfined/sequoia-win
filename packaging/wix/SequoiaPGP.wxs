@@ -37,11 +37,11 @@
              Title="Sequoia Core CLI (sq, sqv)"
              Description="Primary Sequoia OpenPGP CLI (sq.exe), signature verifier (sqv.exe), shell completions, and license metadata."
              Level="1"
-             Absent="disallow">
+             AllowAbsent="no">
       <ComponentGroupRef Id="CoreCLIComponents" />
       <ComponentGroupRef Id="CompletionsComponents" />
       <ComponentGroupRef Id="LicensesComponents" />
-      <ComponentRef Id="PathEnvironment" />
+      <ComponentGroupRef Id="PathComponents" />
     </Feature>
 
     <Feature Id="KeystoreDaemon"
@@ -87,23 +87,24 @@
     </Feature>
 
     <!-- System PATH Component -->
-    <Component Id="PathEnvironment"
-               Directory="BinDir"
-               Guid="4B8F1E2A-9D3C-4A71-B6F0-3E5C2A9D8F14">
-      <RegistryValue Root="HKLM"
-                     Key="Software\SequoiaPGP\SequoiaWin"
-                     Name="PathConfigured"
-                     Type="integer"
-                     Value="1"
-                     KeyPath="yes" />
-      <Environment Id="SequoiaPath"
-                   Name="PATH"
-                   Value="[BinDir]"
-                   Permanent="no"
-                   Part="last"
-                   Action="set"
-                   System="yes" />
-    </Component>
+    <ComponentGroup Id="PathComponents" Directory="BinDir">
+      <Component Id="PathEnvironment"
+                 Guid="4B8F1E2A-9D3C-4A71-B6F0-3E5C2A9D8F14">
+        <RegistryValue Root="HKLM"
+                       Key="Software\SequoiaPGP\SequoiaWin"
+                       Name="PathConfigured"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+        <Environment Id="SequoiaPath"
+                     Name="PATH"
+                     Value="[BinDir]"
+                     Permanent="no"
+                     Part="last"
+                     Action="set"
+                     System="yes" />
+      </Component>
+    </ComponentGroup>
 
     <!-- Core CLI Binaries -->
     <ComponentGroup Id="CoreCLIComponents" Directory="BinDir">
