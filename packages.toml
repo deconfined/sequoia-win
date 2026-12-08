@@ -37,7 +37,7 @@ wix_feature = "CoreCLI"
 install_subdir = "bin"
 binaries = ["sq.exe"]
 smoke_tests = [
-    ["sq.exe", "--version"],
+    ["sq.exe", "version"],
     ["sq.exe", "--help"],
 ]
 

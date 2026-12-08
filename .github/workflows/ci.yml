@@ -207,7 +207,7 @@ jobs:
           }
 
           $installRoot = "C:\Program Files\Sequoia PGP"
-          & (Join-Path $installRoot "bin\sq.exe") --version
+          & (Join-Path $installRoot "bin\sq.exe") version
           if ($LASTEXITCODE -ne 0) { throw "Installed sq.exe failed" }
           & (Join-Path $installRoot "bin\sqv.exe") --version
           if ($LASTEXITCODE -ne 0) { throw "Installed sqv.exe failed" }

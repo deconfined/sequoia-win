@@ -174,7 +174,7 @@ jobs:
             Get-Content msi-install.log -Tail 80
             throw "MSI install failed with exit code $($installProc.ExitCode)"
           }
-          & "C:\Program Files\Sequoia PGP\bin\sq.exe" --version
+          & "C:\Program Files\Sequoia PGP\bin\sq.exe" version
           if ($LASTEXITCODE -ne 0) { throw "Installed sq.exe failed" }
           $uninstallProc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x", "`"$msi`"", "/qn", "/norestart", "/l*v", "msi-uninstall.log" -Wait -PassThru
           if ($uninstallProc.ExitCode -ne 0) {
