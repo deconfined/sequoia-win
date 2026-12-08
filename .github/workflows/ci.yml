@@ -1,0 +1,232 @@
+name: Build and Test Windows Packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Build only a single package id (leave empty to build all packages + MSI)"
+        required: false
+        default: ""
+        type: choice
+        options:
+          - ""
+          - sequoia-sq
+          - sequoia-keystore-server
+          - sequoia-sqv
+          - sequoia-chameleon-gnupg
+          - sequoia-sop
+          - sequoia-git
+          - sequoia-wot
+          - sequoia-octopus-librnp
+      skip_tests:
+        description: "Skip cargo test (still runs CLI smoke tests)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate manifest, scripts, and patches
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.matrix.outputs.packages }}
+      full_suite: ${{ steps.matrix.outputs.full_suite }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run repository validation checks
+        run: python3 scripts/validate_repo.py
+
+      - name: Compute build matrix
+        id: matrix
+        env:
+          INPUT_PACKAGE: ${{ inputs.package }}
+        run: |
+          if [ -n "$INPUT_PACKAGE" ]; then
+            echo "packages=[\"$INPUT_PACKAGE\"]" >> "$GITHUB_OUTPUT"
+            echo "full_suite=false" >> "$GITHUB_OUTPUT"
+          else
+            PKGS=$(python3 scripts/prepare_source.py --list-ids)
+            echo "packages=$PKGS" >> "$GITHUB_OUTPUT"
+            echo "full_suite=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build (${{ matrix.package }})
+    needs: validate
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJson(needs.validate.outputs.packages) }}
+    steps:
+      - name: Enforce LF line endings for Git
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Rust toolchain (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Fetch, verify, and patch upstream source
+        shell: pwsh
+        run: |
+          python scripts/prepare_source.py `
+            --manifest packages.toml `
+            --package "${{ matrix.package }}" `
+            --work-dir work `
+            --patches-dir patches `
+            --source-bundle-dir dist/sources
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: work/${{ matrix.package }}/src
+          key: ${{ matrix.package }}-x86_64-pc-windows-msvc
+
+      - name: Build, test, and stage package
+        shell: pwsh
+        run: |
+          $argsList = @(
+            "-Package", "${{ matrix.package }}",
+            "-Target", "x86_64-pc-windows-msvc",
+            "-SkipFetch"
+          )
+          if ("${{ inputs.skip_tests }}" -eq "true") {
+            $argsList += "-SkipTests"
+          }
+          & .\scripts\build_package.ps1 @argsList
+
+      - name: Package individual portable ZIP
+        shell: pwsh
+        run: |
+          .\scripts\package_artifacts.ps1 `
+            -Package "${{ matrix.package }}" `
+            -Target "x86_64-pc-windows-msvc" `
+            -SkipMsi
+
+      - name: Upload staged package
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage-${{ matrix.package }}
+          path: dist/stage/${{ matrix.package }}
+          retention-days: 7
+
+      - name: Upload corresponding source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-${{ matrix.package }}
+          path: dist/sources/${{ matrix.package }}-*-source.tar.gz
+          retention-days: 7
+
+      - name: Upload portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: zip-${{ matrix.package }}
+          path: dist/release/${{ matrix.package }}-*.zip
+          retention-days: 7
+
+  package-suite:
+    name: Assemble Suite ZIP & WiX MSI
+    needs: [validate, build]
+    if: needs.validate.outputs.full_suite == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all staged packages
+        uses: actions/download-artifact@v4
+        with:
+          pattern: stage-*
+          path: dist/stage
+          merge-multiple: false
+
+      - name: Flatten downloaded stage directories
+        shell: pwsh
+        run: |
+          # download-artifact places each artifact into dist/stage/stage-<pkg>;
+          # rename to dist/stage/<pkg> to match package_artifacts.ps1 layout.
+          Get-ChildItem -Path dist/stage -Directory -Filter "stage-*" | ForEach-Object {
+            $targetName = $_.Name.Substring(6)
+            Rename-Item -Path $_.FullName -NewName $targetName
+          }
+
+      - name: Download all corresponding source archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: source-*
+          path: dist/sources
+          merge-multiple: true
+
+      - name: Install WiX Toolset v5
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+          wix --version
+
+      - name: Package portable suite ZIP, MSI, and checksums
+        shell: pwsh
+        run: |
+          .\scripts\package_artifacts.ps1 `
+            -ReleaseVersion "0.0.1-ci" `
+            -Target "x86_64-pc-windows-msvc"
+
+      - name: Smoke-test MSI silent install and uninstall
+        shell: pwsh
+        run: |
+          $msi = (Get-ChildItem -Path dist/release -Filter "*.msi" | Select-Object -First 1).FullName
+          Write-Host "Testing silent install of $msi"
+          $installProc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/i", "`"$msi`"", "/qn", "/norestart", "/l*v", "msi-install.log" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) {
+            Get-Content msi-install.log -Tail 80
+            throw "MSI install failed with exit code $($installProc.ExitCode)"
+          }
+
+          $installRoot = "C:\Program Files\Sequoia PGP"
+          & (Join-Path $installRoot "bin\sq.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed sq.exe failed" }
+          & (Join-Path $installRoot "bin\sqv.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed sqv.exe failed" }
+          & (Join-Path $installRoot "libexec\sequoia\sequoia-keystore.exe") --version
+          if ($LASTEXITCODE -ne 0) { throw "Installed sequoia-keystore.exe failed" }
+          if (-not (Test-Path (Join-Path $installRoot "thunderbird\rnp.dll"))) {
+            throw "Installed thunderbird\rnp.dll missing"
+          }
+
+          Write-Host "Testing silent uninstall of $msi"
+          $uninstallProc = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x", "`"$msi`"", "/qn", "/norestart", "/l*v", "msi-uninstall.log" -Wait -PassThru
+          if ($uninstallProc.ExitCode -ne 0) {
+            Get-Content msi-uninstall.log -Tail 80
+            throw "MSI uninstall failed with exit code $($uninstallProc.ExitCode)"
+          }
+
+      - name: Upload CI suite artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sequoia-win-suite-ci
+          path: dist/release/*
+          retention-days: 14

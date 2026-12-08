@@ -1,0 +1,13 @@
+--- a/lib/Cargo.toml
++++ b/lib/Cargo.toml
+@@ -71,6 +71,10 @@
+ net = ["dep:sequoia-net", "dep:tokio", "sequoia-net/reqwest"]
+ dane-client = ["net", "sequoia-net/dane-client"]
+ 
++[target.'cfg(windows)'.dependencies]
++# Statically bundle SQLite on Windows so binaries do not require an external sqlite3.dll.
++rusqlite = { version = ">=0.31, <0.41", features = ["bundled"] }
++
+ [target.'cfg(not(windows))'.dev-dependencies]
+ # Enables a crypto backend for the tests:
+ sequoia-openpgp = { version = "2.4", default-features = false, features = ["crypto-nettle", "__implicit-crypto-backend-for-tests"]  }

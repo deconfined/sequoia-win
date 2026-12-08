@@ -1,0 +1,21 @@
+# Build & staging outputs
+/work/
+/dist/
+/out/
+/target/
+*.msi
+*.wixpdb
+*.zip
+*.tar.gz
+*.sha256
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

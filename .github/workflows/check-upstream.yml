@@ -1,0 +1,65 @@
+name: Check Upstream Sequoia PGP Releases
+
+on:
+  schedule:
+    # Run daily at 08:00 UTC.
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check-upstream:
+    name: Poll GitLab for new upstream tags
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Optional PAT (PR_BOT_TOKEN) enables PR creation to trigger ci.yml automatically.
+          token: ${{ secrets.PR_BOT_TOKEN || github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check upstream Sequoia PGP tags
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          python3 scripts/check_upstream.py \
+            --manifest packages.toml \
+            --write \
+            --summary-out update-summary.md \
+            --json-out update-status.json
+
+      - name: Open or update version-bump Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.PR_BOT_TOKEN || github.token }}
+        run: |
+          if git diff --quiet packages.toml; then
+            echo "No upstream updates detected."
+            exit 0
+          fi
+
+          BRANCH="chore/update-upstream-sequoia"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$BRANCH"
+          git add packages.toml
+          git commit -m "chore: bump upstream Sequoia PGP package versions"
+          git push --force origin "$BRANCH"
+
+          EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --body-file update-summary.md
+            echo "Updated existing PR #$EXISTING_PR"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore: update upstream Sequoia PGP releases" \
+              --body-file update-summary.md
+          fi

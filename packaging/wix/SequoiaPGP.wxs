@@ -1,0 +1,179 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+
+  <Package Name="Sequoia PGP for Windows"
+           Manufacturer="sequoia-win"
+           Version="$(var.MsiVersion)"
+           UpgradeCode="7E9D4F2C-5C8B-4B79-9E2A-8C1F42B6D3A1"
+           Scope="perMachine">
+
+    <SummaryInformation Description="Native Windows builds of Sequoia PGP tools (MSVC + Windows CNG)" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+                  AllowSameVersionUpgrades="yes" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenseRtf)" />
+
+    <!-- Installation Directory Layout -->
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Sequoia PGP">
+        <Directory Id="BinDir" Name="bin" />
+        <Directory Id="LibexecDir" Name="libexec">
+          <Directory Id="LibexecSequoiaDir" Name="sequoia" />
+        </Directory>
+        <Directory Id="CompletionsDir" Name="completions">
+          <Directory Id="PowerShellCompletionsDir" Name="powershell" />
+        </Directory>
+        <Directory Id="LicensesDir" Name="licenses" />
+        <Directory Id="ThunderbirdDir" Name="thunderbird" />
+      </Directory>
+    </StandardDirectory>
+
+    <!-- Selectable Installer Features -->
+    <Feature Id="CoreCLI"
+             Title="Sequoia Core CLI (sq, sqv)"
+             Description="Primary Sequoia OpenPGP CLI (sq.exe), signature verifier (sqv.exe), shell completions, and license metadata."
+             Level="1"
+             Absent="disallow">
+      <ComponentGroupRef Id="CoreCLIComponents" />
+      <ComponentGroupRef Id="CompletionsComponents" />
+      <ComponentGroupRef Id="LicensesComponents" />
+      <ComponentRef Id="PathEnvironment" />
+    </Feature>
+
+    <Feature Id="KeystoreDaemon"
+             Title="Sequoia Keystore Server"
+             Description="Background private key store daemon (sequoia-keystore.exe) installed to libexec\sequoia."
+             Level="1">
+      <ComponentGroupRef Id="KeystoreComponents" />
+    </Feature>
+
+    <Feature Id="ChameleonGnuPG"
+             Title="Sequoia Chameleon GnuPG (gpg-sq, gpgv-sq)"
+             Description="Drop-in GnuPG interface reimplementation powered by Sequoia (GPL-3.0-or-later)."
+             Level="1">
+      <ComponentGroupRef Id="ChameleonComponents" />
+    </Feature>
+
+    <Feature Id="SOP"
+             Title="Sequoia Stateless OpenPGP CLI (sqop, sqopv)"
+             Description="Stateless OpenPGP (SOP) command-line tools (GPL-2.0-or-later)."
+             Level="1">
+      <ComponentGroupRef Id="SOPComponents" />
+    </Feature>
+
+    <Feature Id="SequoiaGit"
+             Title="Sequoia Git (sq-git)"
+             Description="Git commit signing policy enforcement tool."
+             Level="1">
+      <ComponentGroupRef Id="SequoiaGitComponents" />
+    </Feature>
+
+    <Feature Id="SequoiaWoT"
+             Title="Sequoia Web of Trust (sq-wot)"
+             Description="Command-line tool for querying OpenPGP Web of Trust paths."
+             Level="1">
+      <ComponentGroupRef Id="SequoiaWoTComponents" />
+    </Feature>
+
+    <Feature Id="OctopusThunderbird"
+             Title="Sequoia Octopus for Thunderbird (rnp.dll)"
+             Description="Drop-in replacement for Mozilla Thunderbird's rnp.dll (staged in thunderbird\ for manual placement)."
+             Level="1">
+      <ComponentGroupRef Id="OctopusComponents" />
+    </Feature>
+
+    <!-- System PATH Component -->
+    <Component Id="PathEnvironment"
+               Directory="BinDir"
+               Guid="4B8F1E2A-9D3C-4A71-B6F0-3E5C2A9D8F14">
+      <RegistryValue Root="HKLM"
+                     Key="Software\SequoiaPGP\SequoiaWin"
+                     Name="PathConfigured"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+      <Environment Id="SequoiaPath"
+                   Name="PATH"
+                   Value="[BinDir]"
+                   Permanent="no"
+                   Part="last"
+                   Action="set"
+                   System="yes" />
+    </Component>
+
+    <!-- Core CLI Binaries -->
+    <ComponentGroup Id="CoreCLIComponents" Directory="BinDir">
+      <Component Id="SqExe">
+        <File Id="SqExeFile" Source="$(var.SuiteRoot)\bin\sq.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="SqvExe">
+        <File Id="SqvExeFile" Source="$(var.SuiteRoot)\bin\sqv.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Keystore Server Daemon -->
+    <ComponentGroup Id="KeystoreComponents" Directory="LibexecSequoiaDir">
+      <Component Id="KeystoreServerExe">
+        <File Id="KeystoreServerExeFile" Source="$(var.SuiteRoot)\libexec\sequoia\sequoia-keystore.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Chameleon GnuPG Binaries -->
+    <ComponentGroup Id="ChameleonComponents" Directory="BinDir">
+      <Component Id="GpgSqExe">
+        <File Id="GpgSqExeFile" Source="$(var.SuiteRoot)\bin\gpg-sq.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="GpgvSqExe">
+        <File Id="GpgvSqExeFile" Source="$(var.SuiteRoot)\bin\gpgv-sq.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- SOP Binaries -->
+    <ComponentGroup Id="SOPComponents" Directory="BinDir">
+      <Component Id="SqopExe">
+        <File Id="SqopExeFile" Source="$(var.SuiteRoot)\bin\sqop.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="SqopvExe">
+        <File Id="SqopvExeFile" Source="$(var.SuiteRoot)\bin\sqopv.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Sequoia Git Binary -->
+    <ComponentGroup Id="SequoiaGitComponents" Directory="BinDir">
+      <Component Id="SqGitExe">
+        <File Id="SqGitExeFile" Source="$(var.SuiteRoot)\bin\sq-git.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Sequoia WoT Binary -->
+    <ComponentGroup Id="SequoiaWoTComponents" Directory="BinDir">
+      <Component Id="SqWotExe">
+        <File Id="SqWotExeFile" Source="$(var.SuiteRoot)\bin\sq-wot.exe" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Sequoia Octopus Thunderbird Library -->
+    <ComponentGroup Id="OctopusComponents" Directory="ThunderbirdDir">
+      <Component Id="OctopusRnpDll">
+        <File Id="OctopusRnpDllFile" Source="$(var.SuiteRoot)\thunderbird\rnp.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="OctopusReadme">
+        <File Id="OctopusReadmeFile" Source="$(var.SuiteRoot)\thunderbird\README-THUNDERBIRD.txt" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- Harvested PowerShell Completions and Upstream License Files (WiX v5) -->
+    <ComponentGroup Id="CompletionsComponents" Directory="PowerShellCompletionsDir">
+      <Files Include="$(var.SuiteRoot)\completions\powershell\**" />
+    </ComponentGroup>
+
+    <ComponentGroup Id="LicensesComponents" Directory="LicensesDir">
+      <Files Include="$(var.SuiteRoot)\licenses\**" />
+    </ComponentGroup>
+
+  </Package>
+</Wix>

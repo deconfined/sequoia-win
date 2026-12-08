@@ -1,0 +1,263 @@
+# Single source of truth for upstream Sequoia PGP repositories built by sequoia-win.
+#
+# Each [[package]] entry pins an exact upstream GitLab tag AND commit SHA so builds
+# are auditable and reproducible. `scripts/check_upstream.py` polls GitLab for newer
+# stable tags matching `tag_regex` and updates `version`, `tag`, and `commit`.
+
+[defaults]
+target = "x86_64-pc-windows-msvc"
+rust_toolchain = "stable"
+# Default Windows install prefix used when building binaries that embed a PREFIX
+# (such as sequoia-ipc looking up sequoia-keystore.exe).
+windows_install_prefix = 'C:\Program Files\Sequoia PGP'
+
+# ------------------------------------------------------------------------------
+# 1. sequoia-sq (sq.exe) — Primary Sequoia OpenPGP CLI
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-sq"
+display_name = "Sequoia sq CLI"
+description = "Command-line frontend for Sequoia OpenPGP"
+gitlab_project = "sequoia-pgp/sequoia-sq"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-sq.git"
+tag_regex = '^(?:sequoia-sq/)?v(?P<version>\d+\.\d+\.\d+)$'
+version = "1.5.1"
+tag = "sequoia-sq/v1.5.1"
+commit = "863e7aec8bbd778b644a12672cff875bcc32a728"
+license = "LGPL-2.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.85"
+cargo_package = "sequoia-sq"
+no_default_features = true
+features = ["crypto-cng", "dane-client"]
+needs_capnp = true
+asset_out_dir = true
+run_cargo_test = false
+wix_feature = "CoreCLI"
+install_subdir = "bin"
+binaries = ["sq.exe"]
+smoke_tests = [
+    ["sq.exe", "--version"],
+    ["sq.exe", "--help"],
+]
+
+[package.build_env]
+PREFIX = 'C:\Program Files\Sequoia PGP'
+
+# ------------------------------------------------------------------------------
+# 2. sequoia-keystore-server (sequoia-keystore.exe) — Private key store daemon
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-keystore-server"
+display_name = "Sequoia Keystore Server"
+description = "Background private key store daemon for Sequoia"
+gitlab_project = "sequoia-pgp/sequoia-keystore"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-keystore.git"
+tag_regex = '^server/v(?P<version>\d+\.\d+\.\d+)$'
+version = "0.2.1"
+tag = "server/v0.2.1"
+commit = "eab753a332a8057b9a8f6a7ad7753d5d741ea648"
+license = "LGPL-2.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.85"
+cargo_package = "sequoia-keystore-server"
+no_default_features = true
+features = ["crypto-cng"]
+needs_capnp = true
+asset_out_dir = false
+run_cargo_test = false
+wix_feature = "KeystoreDaemon"
+install_subdir = 'libexec\sequoia'
+binaries = ["sequoia-keystore.exe"]
+smoke_tests = [
+    ["sequoia-keystore.exe", "--version"],
+    ["sequoia-keystore.exe", "--help"],
+]
+
+# ------------------------------------------------------------------------------
+# 3. sequoia-sqv (sqv.exe) — OpenPGP signature verification tool
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-sqv"
+display_name = "Sequoia sqv"
+description = "Simple OpenPGP signature verification program"
+gitlab_project = "sequoia-pgp/sequoia-sqv"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-sqv.git"
+tag_regex = '^v(?P<version>\d+\.\d+\.\d+)$'
+version = "1.5.0"
+tag = "v1.5.0"
+commit = "e0dbf9133a1bf605eb2ead3869d9722d8dfc8252"
+license = "LGPL-2.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.85"
+cargo_package = "sequoia-sqv"
+no_default_features = true
+features = ["crypto-cng"]
+needs_capnp = false
+asset_out_dir = true
+run_cargo_test = true
+wix_feature = "CoreCLI"
+install_subdir = "bin"
+binaries = ["sqv.exe"]
+smoke_tests = [
+    ["sqv.exe", "--version"],
+    ["sqv.exe", "--help"],
+]
+
+# ------------------------------------------------------------------------------
+# 4. sequoia-chameleon-gnupg (gpg-sq.exe, gpgv-sq.exe) — GnuPG drop-in CLI
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-chameleon-gnupg"
+display_name = "Sequoia Chameleon GnuPG"
+description = "Sequoia reimplementation of the GnuPG gpg and gpgv interfaces"
+gitlab_project = "sequoia-pgp/sequoia-chameleon-gnupg"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-chameleon-gnupg.git"
+tag_regex = '^v(?P<version>\d+\.\d+\.\d+)$'
+version = "0.13.2"
+tag = "v0.13.2"
+commit = "d276dc52b9ce56a886f2757e6f92ea344441be43"
+license = "GPL-3.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.85"
+cargo_package = "sequoia-chameleon-gnupg"
+no_default_features = true
+features = ["crypto-cng", "dane"]
+needs_capnp = true
+asset_out_dir = true
+# Integration dev-dependencies (pty-process) are Unix-oriented; rely on build + smoke tests on Windows.
+run_cargo_test = false
+wix_feature = "ChameleonGnuPG"
+install_subdir = "bin"
+binaries = ["gpg-sq.exe", "gpgv-sq.exe"]
+smoke_tests = [
+    ["gpg-sq.exe", "--version"],
+    ["gpgv-sq.exe", "--version"],
+]
+
+# ------------------------------------------------------------------------------
+# 5. sequoia-sop (sqop.exe, sqopv.exe) — Stateless OpenPGP CLI
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-sop"
+display_name = "Sequoia SOP"
+description = "Stateless OpenPGP Command Line Interface (SOP) using Sequoia"
+gitlab_project = "sequoia-pgp/sequoia-sop"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-sop.git"
+tag_regex = '^v(?P<version>\d+\.\d+\.\d+)$'
+version = "0.38.0"
+tag = "v0.38.0"
+commit = "e7ba514a39c0c1117e2f0b26192c10767620cbe5"
+license = "GPL-2.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.85"
+cargo_package = "sequoia-sop"
+no_default_features = true
+features = ["cli", "cliv", "crypto-cng", "sequoia-openpgp/compression"]
+needs_capnp = false
+asset_out_dir = true
+run_cargo_test = true
+wix_feature = "SOP"
+install_subdir = "bin"
+binaries = ["sqop.exe", "sqopv.exe"]
+smoke_tests = [
+    ["sqop.exe", "version"],
+    ["sqopv.exe", "version"],
+]
+
+# ------------------------------------------------------------------------------
+# 6. sequoia-git (sq-git.exe) — Git commit signing policy tool
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-git"
+display_name = "Sequoia Git"
+description = "Tool for managing and enforcing a Git commit signing policy"
+gitlab_project = "sequoia-pgp/sequoia-git"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-git.git"
+tag_regex = '^v(?P<version>\d+\.\d+\.\d+)$'
+version = "0.6.1"
+tag = "v0.6.1"
+commit = "e56da1f6e3d2efec2618bbba7aeb16d91de854e1"
+license = "LGPL-2.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.87"
+cargo_package = "sequoia-git"
+no_default_features = true
+# Enabled via patches/sequoia-git/0001-windows-crypto-cng.patch
+features = ["crypto-cng"]
+needs_capnp = false
+asset_out_dir = true
+run_cargo_test = false
+wix_feature = "SequoiaGit"
+install_subdir = "bin"
+binaries = ["sq-git.exe"]
+smoke_tests = [
+    ["sq-git.exe", "--version"],
+    ["sq-git.exe", "--help"],
+]
+
+# ------------------------------------------------------------------------------
+# 7. sequoia-wot (sq-wot.exe) — OpenPGP Web of Trust CLI
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-wot"
+display_name = "Sequoia Web of Trust"
+description = "Command-line tool for querying an OpenPGP Web of Trust"
+gitlab_project = "sequoia-pgp/sequoia-wot"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-wot.git"
+tag_regex = '^(?:sequoia-wot/)?v(?P<version>\d+\.\d+\.\d+)$'
+version = "0.15.4"
+tag = "v0.15.4"
+commit = "2d3dc65c402ef98a014ce4543f94af5578393f1d"
+license = "LGPL-2.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.85"
+cargo_package = "sequoia-wot-tools"
+# Keep default feature (`dot-writer`) enabled and pass CNG backend directly to sequoia-openpgp
+no_default_features = false
+features = ["sequoia-openpgp/crypto-cng", "sequoia-openpgp/compression"]
+needs_capnp = false
+asset_out_dir = false
+run_cargo_test = false
+wix_feature = "SequoiaWoT"
+install_subdir = "bin"
+binaries = ["sq-wot.exe"]
+smoke_tests = [
+    ["sq-wot.exe", "--version"],
+    ["sq-wot.exe", "--help"],
+]
+
+# ------------------------------------------------------------------------------
+# 8. sequoia-octopus-librnp (rnp.dll) — OpenPGP backend for Mozilla Thunderbird
+# ------------------------------------------------------------------------------
+[[package]]
+id = "sequoia-octopus-librnp"
+display_name = "Sequoia Octopus (Thunderbird RNP)"
+description = "Drop-in replacement for Thunderbird's rnp.dll using Sequoia"
+gitlab_project = "sequoia-pgp/sequoia-octopus-librnp"
+repo = "https://gitlab.com/sequoia-pgp/sequoia-octopus-librnp.git"
+tag_regex = '^v(?P<version>\d+\.\d+\.\d+)$'
+version = "1.11.1"
+tag = "v1.11.1"
+commit = "2c903a4df4366ba3bbfcccd29cca68fe67735b8f"
+license = "LGPL-2.0-or-later"
+license_file = "LICENSE.txt"
+rust_msrv = "1.85"
+cargo_package = "sequoia-octopus-librnp"
+no_default_features = true
+features = ["crypto-cng"]
+needs_capnp = true
+asset_out_dir = false
+run_cargo_test = true
+wix_feature = "OctopusThunderbird"
+install_subdir = "thunderbird"
+binaries = []
+smoke_tests = []
+
+[[package.libraries]]
+source = "sequoia_octopus_librnp.dll"
+dest = "rnp.dll"
+
+[package.build_env]
+# Matches upstream .gitlab-ci.yml to silence MSVC C compiler warnings in transitive crates
+CFLAGS = ""

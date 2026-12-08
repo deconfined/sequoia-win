@@ -1,0 +1,27 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -34,8 +34,8 @@
+ serde = { version = "1.0", features = ["derive"] }
+ serde_json = "1"
+ sequoia-directories = "0.1"
+-sequoia-net = { version = "0.32" }
+-sequoia-openpgp = { version = "2" }
++sequoia-net = { version = "0.32", default-features = false, features = ["reqwest"] }
++sequoia-openpgp = { version = "2", default-features = false, features = ["compression"] }
+ sequoia-cert-store = { version = "0.7", default-features = false }
+ tempfile = "3.20"
+ thiserror = { version = ">=1, <3" }
+@@ -56,6 +56,13 @@
+ name = "sq-git"
+ path = "src/main.rs"
+ 
++[features]
++default = ["crypto-nettle"]
++crypto-nettle = ["sequoia-openpgp/crypto-nettle"]
++crypto-openssl = ["sequoia-openpgp/crypto-openssl"]
++crypto-cng = ["sequoia-openpgp/crypto-cng"]
++crypto-rust = ["sequoia-openpgp/crypto-rust"]
++
+ [lints.clippy]
+ # default clippy lint levels matching the common-ci environment:
+ # https://gitlab.com/sequoia-pgp/common-ci/-/blob/main/templates/precheck.yml
