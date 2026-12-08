@@ -86,6 +86,28 @@ index 788be24..4b738bb 100644
              if let Ok(()) = fun(&mut message) {
                  if let Ok(mut f) = std::fs::OpenOptions::new()
                      .append(true).create(true).open(p)
+diff --git a/src/io.rs b/src/io.rs
+index 0a2b0fd..acbe463 100644
+--- a/src/io.rs
++++ b/src/io.rs
+@@ -97,7 +97,7 @@ pub fn tty_in() -> Box<dyn Read + Send + Sync> {
+         },
+         windows => {
+             // XXX: Open console.
+-            Box::new(io::stdin())
++            Box::new(std::io::stdin())
+         },
+     }
+ }
+@@ -116,7 +116,7 @@ pub fn tty_out() -> Box<dyn Write + Send + Sync> {
+         },
+         windows => {
+             // XXX: Open console.
+-            Box::new(io::stderr())
++            Box::new(std::io::stderr())
+         },
+     }
+ }
 diff --git a/src/parcimonie.rs b/src/parcimonie.rs
 index 13075b4..b1c84b0 100644
 --- a/src/parcimonie.rs
