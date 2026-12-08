@@ -110,15 +110,15 @@ jobs:
       - name: Build, test, and stage package
         shell: pwsh
         run: |
-          $argsList = @(
-            "-Package", "${{ matrix.package }}",
-            "-Target", "x86_64-pc-windows-msvc",
-            "-SkipFetch"
-          )
-          if ("${{ inputs.skip_tests }}" -eq "true") {
-            $argsList += "-SkipTests"
+          $params = @{
+            Package   = "${{ matrix.package }}"
+            Target    = "x86_64-pc-windows-msvc"
+            SkipFetch = $true
           }
-          & .\scripts\build_package.ps1 @argsList
+          if ("${{ inputs.skip_tests }}" -eq "true") {
+            $params.SkipTests = $true
+          }
+          & .\scripts\build_package.ps1 @params
 
       - name: Package individual portable ZIP
         shell: pwsh
