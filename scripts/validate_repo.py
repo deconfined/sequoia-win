@@ -41,9 +41,8 @@ HEX40 = re.compile(r"^[0-9a-f]{40}$")
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 
-def validate_manifest() -> dict:
-    manifest_path = ROOT / "packages.toml"
-    manifest = tomllib.loads(manifest_path.read_text(encoding="utf-8"))
+def validate_manifest(raw: str) -> dict:
+    manifest = tomllib.loads(raw)
     packages = manifest.get("package", [])
     if not packages:
         raise AssertionError("packages.toml defines no [[package]] entries")
@@ -117,7 +116,7 @@ def validate_wix(manifest: dict) -> None:
     print("[ok] packaging/wix/SequoiaPGP.wxs validated")
 
 
-def validate_python_scripts() -> None:
+def validate_python_scripts(raw: str, manifest: dict) -> None:
     scripts_dir = ROOT / "scripts"
     py_files = sorted(scripts_dir.glob("*.py"))
     for f in py_files:
@@ -127,27 +126,27 @@ def validate_python_scripts() -> None:
     sys.path.insert(0, str(scripts_dir))
     import check_upstream  # noqa: E402
 
-    raw = (ROOT / "packages.toml").read_text(encoding="utf-8")
+    sq = next(p for p in manifest["package"] if p["id"] == "sequoia-sq")
+    prefix, patch = sq["version"].rsplit(".", 1)
+    new_version = f"{prefix}.{int(patch) + 1}"
     test_upd = check_upstream.UpdateInfo(
-        pkg_id="sequoia-sq",
-        display_name="Sequoia sq CLI",
-        old_version="1.5.1",
-        new_version="1.6.0",
-        old_tag="sequoia-sq/v1.5.1",
-        new_tag="sequoia-sq/v1.6.0",
-        old_commit="863e7aec8bbd778b644a12672cff875bcc32a728",
+        pkg_id=sq["id"],
+        display_name=sq["display_name"],
+        old_version=sq["version"],
+        new_version=new_version,
+        old_tag=sq["tag"],
+        new_tag=f"sequoia-sq/v{new_version}",
+        old_commit=sq["commit"],
         new_commit="0" * 40,
-        gitlab_project="sequoia-pgp/sequoia-sq",
+        gitlab_project=sq["gitlab_project"],
     )
     updated = check_upstream.update_manifest_text(raw, [test_upd])
     parsed = tomllib.loads(updated)
-    sq = next(p for p in parsed["package"] if p["id"] == "sequoia-sq")
-    assert sq["version"] == "1.6.0"
-    assert sq["tag"] == "sequoia-sq/v1.6.0"
-    assert sq["commit"] == "0" * 40
-    # Ensure unrelated packages were left untouched.
-    sqv = next(p for p in parsed["package"] if p["id"] == "sequoia-sqv")
-    assert sqv["version"] == "1.5.0"
+    for original, actual in zip(manifest["package"], parsed["package"], strict=True):
+        expected = original
+        if original["id"] == test_upd.pkg_id:
+            expected = dict(original, version=new_version, tag=test_upd.new_tag, commit=test_upd.new_commit)
+        assert actual == expected, f"Unexpected manifest changes for {original['id']}"
 
     # Test tag selection ignores prereleases and sibling crate tags.
     fake_tags = [
@@ -163,10 +162,11 @@ def validate_python_scripts() -> None:
 
 
 def main() -> int:
-    manifest = validate_manifest()
+    raw = (ROOT / "packages.toml").read_text(encoding="utf-8")
+    manifest = validate_manifest(raw)
     validate_patches(manifest)
     validate_wix(manifest)
-    validate_python_scripts()
+    validate_python_scripts(raw, manifest)
     print("[ok] All repository validations passed.")
     return 0
 
