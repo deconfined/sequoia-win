@@ -12,7 +12,7 @@ Instead of maintaining long-lived forks of every upstream repository, `sequoia-w
 | :--- | :--- | :--- | :--- | :--- |
 | `sequoia-sq` | `sq.exe` | `1.5.1` | `sequoia-pgp/sequoia-sq` | `LGPL-2.0-or-later` |
 | `sequoia-keystore-server` | `sequoia-keystore.exe` | `0.2.1` | `sequoia-pgp/sequoia-keystore` | `LGPL-2.0-or-later` |
-| `sequoia-sqv` | `sqv.exe` | `1.5.0` | `sequoia-pgp/sequoia-sqv` | `LGPL-2.0-or-later` |
+| `sequoia-sqv` | `sqv.exe` | `1.6.0` | `sequoia-pgp/sequoia-sqv` | `LGPL-2.0-or-later` |
 | `sequoia-chameleon-gnupg` | `gpg-sq.exe`, `gpgv-sq.exe` | `0.13.2` | `sequoia-pgp/sequoia-chameleon-gnupg` | `GPL-3.0-or-later` |
 | `sequoia-sop` | `sqop.exe`, `sqopv.exe` | `0.38.0` | `sequoia-pgp/sequoia-sop` | `GPL-2.0-or-later` |
 | `sequoia-git` | `sq-git.exe` | `0.6.1` | `sequoia-pgp/sequoia-git` | `LGPL-2.0-or-later` |
@@ -28,6 +28,7 @@ sequoia-win/
 ├── packages.toml                         # Pinned upstream repos, tags, commit SHAs, Cargo features, smoke tests
 ├── patches/                              # Minimal unified diffs applied after SHA verification
 │   ├── sequoia-sq/
+│   ├── sequoia-sqv/
 │   ├── sequoia-chameleon-gnupg/
 │   └── sequoia-git/
 ├── scripts/

@@ -97,8 +97,6 @@ features = ["crypto-cng"]
 needs_capnp = false
 asset_out_dir = true
 run_cargo_test = true
-# Upstream test `inline_signed_message` passes Unix path `--output /dev/null`; keep the other 5 tests running.
-cargo_test_args = ["--", "--skip", "inline_signed_message"]
 wix_feature = "CoreCLI"
 install_subdir = "bin"
 binaries = ["sqv.exe"]
