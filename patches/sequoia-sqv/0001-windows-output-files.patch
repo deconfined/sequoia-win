@@ -1,0 +1,114 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2288,6 +2288,7 @@
+  "sequoia-openpgp",
+  "sequoia-policy-config",
+  "tempfile",
++ "winapi-util",
+ ]
+ 
+ [[package]]
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -29,6 +29,9 @@
+ sequoia-openpgp = { version = "2.6", default-features = false, features = ["compression"] }
+ sequoia-policy-config = "0.8"
+ 
++[target.'cfg(windows)'.dependencies]
++winapi-util = "0.1.11"
++
+ [build-dependencies]
+ anyhow = "1.0.18"
+ chrono = "0.4.10"
+--- a/src/sqv.rs
++++ b/src/sqv.rs
+@@ -70,7 +70,7 @@
+ enum FileInfo {
+     Stdout,
+-    // On Unix: a regular file's device id and inode.  (Devices like
+-    // /dev/null return Unknown.)
++    // Device and inode on Unix, volume serial and file index on Windows.
++    // Devices like /dev/null and NUL return Unknown.
+     Metadata(u64, u64),
+     Unknown,
+ }
+@@ -97,6 +97,10 @@
+             // Imply --overwrite if writing to a special file.
++            #[cfg(windows)]
++            if n.as_os_str().eq_ignore_ascii_case("NUL") {
++                overwrite = true;
++            }
+             #[cfg(unix)]
+             if ! overwrite {
+                 use std::os::unix::fs::FileTypeExt;
+ 
+                 if let Ok(metadata) = std::fs::metadata(n) {
+@@ -134,6 +138,11 @@
+             }
++            #[cfg(windows)]
++            if winapi_util::file::typ(&file)?.is_disk() {
++                let info = winapi_util::file::information(&file)?;
++                file_info = FileInfo::Metadata(info.volume_serial_number(), info.file_index());
++            }
+ 
+             (file_info, Box::new(file))
+         }
+     } else {
+         (FileInfo::Stdout, Box::new(io::stdout()))
+--- a/tests/basics.rs
++++ b/tests/basics.rs
+@@ -2,6 +2,8 @@
+ use predicates::prelude::*;
+ use std::path;
+ 
++const NULL_DEVICE: &str = if cfg!(windows) { "NUL" } else { "/dev/null" };
++
+ /// Verifies a detached signature.
+ #[test]
+ fn detached() {
+@@ -228,10 +230,10 @@
+-    // Write to /dev/null without using --overwrite.
++    // Write to the null device without using --overwrite.
+     Command::cargo_bin("sqv").expect("have sqv")
+         .current_dir(path::Path::new("tests").join("data"))
+         .args(&[
+             "--keyring",
+             "emmelie-dorothea-dina-samantha-awina-ed25519.pgp",
+-            "--output", "/dev/null",
++            "--output", NULL_DEVICE,
+             "--message",
+             "a-cypherpunks-manifesto.pgp",
+         ])
+@@ -513,8 +515,8 @@
+             "--overwrite",
+             "--keyring",
+             "emmelie-dorothea-dina-samantha-awina-ed25519.pgp",
+-            "--output", "/dev/null",
+-            "--verification-output", "/dev/null",
++            "--output", NULL_DEVICE,
++            "--verification-output", NULL_DEVICE,
+             "--message",
+             "a-cypherpunks-manifesto.pgp",
+         ])
+@@ -542,8 +544,8 @@
+             "--overwrite",
+             "--keyring",
+             "emmelie-dorothea-dina-samantha-awina-ed25519.pgp",
+-            "--output", "/dev/null",
+-            "--verification-output", "/dev/null",
++            "--output", NULL_DEVICE,
++            "--verification-output", NULL_DEVICE,
+             "--message", "-",
+         ])
+         .write_stdin(message.clone())
+@@ -562,8 +564,8 @@
+             "--overwrite",
+             "--keyring",
+             "emmelie-dorothea-dina-samantha-awina-ed25519.pgp",
+-            "--output", "/dev/null",
+-            "--verification-output", "/dev/null",
++            "--output", NULL_DEVICE,
++            "--verification-output", NULL_DEVICE,
+             "--message", "-",
+         ])
+         .write_stdin(message)
